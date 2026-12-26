@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Tree</title>
+<style>
+:root{--bg:#0f1117;--panel:#161a23;--line:#262c3a;--text:#e6e8ee;--mute:#8b93a7;--acc:#7aa2ff;--hit:#3a3214;
+--fn:#7aa2ff;--method:#b38cff;--class:#ffb86b;--event:#5fd3a5;--module:#ff7aa8;--file:#9aa4b8;--external:#6b7385}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header h1{font-size:17px;margin:0}
+header .sum{color:var(--mute);flex:1 1 320px;font-size:13px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line)}
+.bar input{flex:1 1 220px;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit}
+button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)} button.on{background:var(--acc);color:#0b0e14;border-color:var(--acc);font-weight:600}
+main{flex:1;display:flex;min-height:0}
+#tree{flex:1 1 58%;overflow:auto;padding:8px 6px 40px}
+#side{flex:1 1 42%;max-width:560px;border-left:1px solid var(--line);overflow:auto;padding:16px 18px;background:var(--panel)}
+ul{list-style:none;margin:0;padding-left:18px} #tree>ul{padding-left:4px}
+li>ul{border-left:1px dashed var(--line);margin-left:8px;padding-left:12px}
+.row{display:flex;align-items:center;gap:7px;padding:3px 6px;border-radius:6px;cursor:pointer;white-space:nowrap;min-width:0}
+.row:hover{background:#1c2130} .row.sel{background:#22304f;outline:1px solid var(--acc)} .row.hit .nm{background:var(--hit);border-radius:3px}
+.chev{width:14px;color:var(--mute);flex:none;text-align:center;transition:transform .12s} .open>.row .chev{transform:rotate(90deg)}
+.k{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:1px 5px;flex:none;color:#0b0e14}
+.nm{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;flex:none}
+.ord{color:var(--mute);font-size:11px;flex:none;min-width:16px;text-align:right}
+.nt{color:#9db8ff;font-size:12.5px;flex:none}
+.pu{color:var(--mute);overflow:hidden;text-overflow:ellipsis;font-size:12.5px;min-width:0}
+.ref{color:var(--mute);font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:0 7px;flex:none}
+.ref:hover{border-color:var(--acc);color:var(--text)}
+#side h2{margin:0 0 4px;font:600 18px ui-monospace,Consolas,monospace;word-break:break-all}
+.meta{color:var(--mute);font-size:12.5px;margin-bottom:12px} .meta b{color:var(--text);font-weight:500}
+.sec{margin:14px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px} .chip{font:12px ui-monospace,Consolas,monospace;padding:2px 8px;border-radius:12px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.chip:hover{border-color:var(--acc)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace}
+table{border-collapse:collapse;width:100%;font-size:13px} td{border-top:1px solid var(--line);padding:5px 6px;vertical-align:top} td:first-child{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+.crumb{font-size:12px;color:var(--mute);margin-bottom:10px;word-break:break-word} .crumb span{cursor:pointer} .crumb span:hover{color:var(--acc)}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.empty{color:var(--mute);padding:30px}
+
+#diagram{flex:1 1 58%;position:relative;overflow:hidden;background:radial-gradient(circle at 1px 1px,#1d2230 1px,transparent 0) 0 0/22px 22px;cursor:grab}
+#diagram.drag{cursor:grabbing} #diagram svg{width:100%;height:100%;display:block}
+.node{transition:transform .28s ease;cursor:pointer}
+.node rect.card{fill:#171c27;stroke:#2c3446;stroke-width:1.2}
+.node:hover rect.card{stroke:var(--acc)} .node.sel rect.card{stroke:var(--acc);stroke-width:2.4;fill:#1b2540}
+.node.hit rect.card{fill:#2e2a14;stroke:#e6c35c}
+.node .nmT{font:600 13px ui-monospace,Consolas,monospace;fill:var(--text)}
+.node .puT{font:11.5px system-ui,Segoe UI,sans-serif;fill:var(--mute)}
+.node .ntT{font:11.5px system-ui,Segoe UI,sans-serif;fill:#9db8ff}
+.node .ordT{font:700 10px system-ui,sans-serif;fill:#0b0e14}
+.node .kT{font:700 9px system-ui,sans-serif;fill:#0b0e14;letter-spacing:.04em}
+.node .tg circle{fill:#0f1117;stroke:var(--acc);stroke-width:1.5} .node .tg text{font:700 11px system-ui,sans-serif;fill:var(--acc)}
+.node .refT{font:11px system-ui,sans-serif;fill:#e6c35c}
+path.link{fill:none;stroke:#3a4560;stroke-width:1.6;transition:d .28s ease}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.zoom button{width:34px;height:34px;padding:0;font-size:16px}
+.hint{pointer-events:none;position:absolute;left:12px;top:10px;color:var(--mute);font-size:12px;background:#0f1117cc;padding:4px 8px;border-radius:6px}
+@media (max-width:800px){main{flex-direction:column}#diagram{flex:1 1 55%}#side{max-width:none;border-left:0;border-top:1px solid var(--line);flex:0 0 45%}}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div class="sum" id="summary"></div><div class="legend" id="legend"></div></header>
+<div class="bar">
+  <button id="vTree" class="on" title="Tree diagram: boxes and branches, drag to move, scroll to zoom">Tree</button>
+  <button id="vFlow" title="The same flow as an indented list">List</button>
+  <button id="vFiles" title="Every file and what lives in it">Files</button>
+  <input id="q" placeholder="Search a function, file or what it does…  ( / )">
+  <button id="exp">Expand all</button><button id="col">Collapse</button><button id="open" title="Open a tree.json file made by the skill">Open JSON</button><input id="pick" type="file" accept=".json,application/json" hidden>
+</div>
+<main><div id="diagram"><svg id="svg"><g id="vp"><g id="links"></g><g id="nodes"></g></g></svg><div class="hint">Click a box to open it · drag to move · scroll to zoom</div><div class="zoom"><button id="zIn" title="Zoom in">+</button><button id="zOut" title="Zoom out">−</button><button id="zFit" title="Fit everything" style="width:auto;padding:0 10px;font-size:13px">Fit</button></div></div><div id="tree" style="display:none"></div><aside id="side"><div class="empty">Click any item in the tree to see what it is, what it does, and what it calls.<br><br>Tree: click a box to open its branch, drag to move, scroll to zoom. List: ↑ ↓ move, → open, ← close. Anywhere: / to search.</div></aside></main>
+<script>
+let DATA = /*CODETREE_DATA*/{"__example":true,"project":"Example","summary":"This is the empty viewer. Click Open JSON (or drop a tree.json file on the page) to see your own tree.","roots":["main"],"nodes":{"main":{"name":"main","kind":"function","file":"app.js","line":1,"purpose":"Starts the app.","calls":["helper"]},"helper":{"name":"helper","kind":"function","file":"app.js","line":9,"purpose":"Does one small job.","calls":[]}}}/*END_CODETREE_DATA*/;
+try { const saved = sessionStorage.getItem('codetree'); if (saved && (DATA.__example || location.hash === '#opened')) DATA = JSON.parse(saved); } catch (e) {}
+(function(){
+function loadText(txt){ try { const d = JSON.parse(txt); if (!d.nodes) throw new Error('no "nodes"'); sessionStorage.setItem('codetree', txt); location.hash = 'opened'; location.reload(); } catch (e) { document.getElementById('summary').textContent = 'That file is not valid tree data: ' + e.message; } }
+const openBtn = document.getElementById('open'), pick = document.getElementById('pick');
+openBtn.onclick = () => pick.click();
+pick.onchange = () => { const f = pick.files[0]; if (f) f.text().then(loadText); };
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) f.text().then(loadText); });
+const N = DATA.nodes || {}, $ = s => document.querySelector(s);
+const COLORS = {function:'--fn',method:'--method',class:'--class',event:'--event',module:'--module',file:'--file',external:'--external'};
+const color = k => `var(${COLORS[k]||'--fn'})`;
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const calls = id => ((N[id]||{}).calls||[]).map(c => typeof c==='string'?{to:c}:c).filter(c=>c && c.to);
+const calledBy = {}; for (const id in N) for (const c of calls(id)) (calledBy[c.to] ||= []).includes(id) || calledBy[c.to].push(id);
+document.title = (DATA.project||'Code') + ' · Code Tree';
+$('#title').textContent = DATA.project || 'Code Tree';
+$('#summary').textContent = DATA.summary || '';
+const kinds = [...new Set(Object.values(N).map(n=>n.kind||'function'))];
+$('#legend').innerHTML = kinds.map(k=>`<span class="k" style="background:${color(k)}">${esc(k)}</span>`).join('');
+let view = 'tree', selRow = null, firstRow = {};
+function rowHTML(id, extra){
+  const n = N[id] || {name:id, kind:'external', purpose:'Not described.'};
+  const loc = n.file ? `${n.file}${n.line?':'+n.line:''}` : '';
+  return `<span class="chev">${extra.leaf?'':'▸'}</span>${extra.ord?`<span class="ord">${extra.ord}</span>`:''}<span class="k" style="background:${color(n.kind)}">${esc(n.kind||'function')}</span><span class="nm">${esc(n.name||id)}</span>${extra.ref||''}${extra.note?`<span class="nt">${esc(extra.note)}</span>`:''}<span class="pu">${esc(n.purpose||'')}${loc?'  — '+esc(loc):''}</span>`;
+}
+// Build lazily: children rendered on first open.
+function makeLi(id, path, ord, note){
+  const li = document.createElement('li'); li.dataset.id = id; li._path = path;
+  const kids = view==='flow' ? calls(id) : [];
+  const cyc = path.includes(id), dup = view==='flow' && !cyc && firstRow[id] && firstRow[id]!==li;
+  let ref = '';
+  if (cyc) ref = `<span class="ref" data-jump="${esc(id)}" title="This calls back into itself">↺ loops back</span>`;
+  else if (dup && kids.length) ref = `<span class="ref" data-jump="${esc(id)}" title="Its calls are already shown at the first place it appears">↪ see first</span>`;
+  if (view==='flow' && !firstRow[id]) firstRow[id] = li;
+  const leaf = cyc || (dup && kids.length) || !kids.length;
+  const row = document.createElement('div'); row.className = 'row'; row.tabIndex = -1;
+  row.innerHTML = rowHTML(id, {leaf, ord, ref, note}); li.appendChild(row);
+  li._leaf = leaf; li._kids = kids;
+  return li;
+}
+function fill(li){
+  if (li._filled || li._leaf) return; li._filled = true;
+  const ul = document.createElement('ul');
+  if (li._group) li._group.forEach(id => ul.appendChild(makeLi(id, [], null)));
+  else li._kids.forEach((c,i) => ul.appendChild(makeLi(c.to, li._path.concat(li.dataset.id), i+1, c.note || c.when)));
+  li.appendChild(ul);
+}
+function toggle(li, open){ if (li._leaf) return; open = open==null ? !li.classList.contains('open') : open; if (open) fill(li); li.classList.toggle('open', open); const ul=li.querySelector(':scope>ul'); if (ul) ul.style.display = open?'':'none'; }
+function render(){
+  firstRow = {}; const tree = $('#tree'); tree.innerHTML=''; const ul = document.createElement('ul');
+  if (view==='flow'){
+    const roots = DATA.roots && DATA.roots.length ? DATA.roots : Object.keys(N).filter(id=>!calledBy[id]);
+    roots.forEach((id,i)=>{ const li = makeLi(id, [], i+1); ul.appendChild(li); });
+  } else {
+    const files = {}; for (const id in N) (files[N[id].file || '(no file)'] ||= []).push(id);
+    Object.keys(files).sort().forEach(f=>{
+      const li = document.createElement('li'); li._group = files[f].sort((a,b)=>(N[a].line||0)-(N[b].line||0)); li.dataset.file = f;
+      const row = document.createElement('div'); row.className='row';
+      row.innerHTML = `<span class="chev">▸</span><span class="k" style="background:var(--file)">file</span><span class="nm">${esc(f)}</span><span class="pu">${esc((DATA.files||{})[f]||'')} (${files[f].length})</span>`;
+      li.appendChild(row); ul.appendChild(li);
+    });
+  }
+  tree.appendChild(ul);
+  ul.querySelectorAll(':scope>li').forEach(li=>toggle(li,true));
+  if (view==='flow') ul.querySelectorAll(':scope>li>ul>li').forEach(li=>toggle(li,true)); // 2 levels open
+  if ($('#q').value) search();
+}
+function chips(ids){ return ids.length ? `<div class="chips">${ids.map(c=>{const id=c.to||c; return `<span class="chip" data-go="${esc(id)}" title="${esc((N[id]||{}).purpose||'')}">${esc((N[id]||{}).name||id)}${c.note||c.when?' · '+esc(c.note||c.when):''}</span>`}).join('')}</div>` : '<div class="meta">—</div>'; }
+function show(id, li){
+  const n = N[id]; if (!n) return;
+  const path = li && li._path ? li._path.concat(id) : [id];
+  const params = (n.params||[]).map(p=>typeof p==='string'?{name:p}:p);
+  $('#side').innerHTML = `
+   ${path.length>1?`<div class="crumb">${path.map(p=>`<span data-go="${esc(p)}">${esc((N[p]||{}).name||p)}</span>`).join(' › ')}</div>`:''}
+   <h2>${esc(n.name||id)}</h2>
+   <div class="meta"><span class="k" style="background:${color(n.kind)}">${esc(n.kind||'function')}</span>
+    ${n.belongsTo?` &nbsp;part of <b>${esc(n.belongsTo)}</b>`:''}${n.file?` &nbsp;in <b>${esc(n.file)}${n.line?':'+n.line:''}</b>`:''}</div>
+   ${n.trigger?`<div class="sec">When it runs</div><div>${esc(n.trigger)}</div>`:''}
+   <div class="sec">What it does</div><div>${esc(n.purpose||'')}</div>
+   ${n.details?`<div style="margin-top:6px;color:#c9cedb">${esc(n.details)}</div>`:''}
+   ${params.length?`<div class="sec">Takes</div><table>${params.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.desc||'')}</td></tr>`).join('')}</table>`:''}
+   ${n.returns?`<div class="sec">Gives back</div><div>${esc(n.returns)}</div>`:''}
+   <div class="sec">Calls next (in order)</div>${chips(calls(id))}
+   <div class="sec">Called by</div>${chips(calledBy[id]||[])}
+   ${n.snippet?`<div class="sec">Code</div><pre>${esc(n.snippet)}</pre>`:''}`;
+}
+function showFile(f, ids){
+  $('#side').innerHTML = `<h2>${esc(f)}</h2><div class="meta"><span class="k" style="background:var(--file)">file</span> &nbsp;<b>${ids.length}</b> items</div>
+   ${(DATA.files||{})[f]?`<div class="sec">What this file is</div><div>${esc(DATA.files[f])}</div>`:''}
+   <div class="sec">What lives here (top to bottom)</div>${chips(ids)}`;
+}
+function select(row){ if (selRow) selRow.classList.remove('sel'); selRow = row; row.classList.add('sel'); row.scrollIntoView({block:'nearest'}); const li=row.parentElement; if (li.dataset.id) show(li.dataset.id, li); }
+function goTo(id){
+  if (view==='tree'){ treeGoTo(id); return; }
+  if (view!=='flow'){ setView('flow'); }
+  let li = firstRow[id];
+  if (!li){ // open the tree along a path from a root to id
+    const roots = [...$('#tree>ul').children]; const want = id;
+    const find = (li, depth) => { if (li.dataset.id===want) return li; if (depth>40 || li._leaf) return null; toggle(li,true); for (const c of li.querySelector(':scope>ul').children){ const r=find(c,depth+1); if(r) return r;} toggle(li,false); return null; };
+    for (const r of roots){ li = find(r,0); if (li) break; }
+  }
+  if (!li){ show(id); return; }
+  for (let p=li.parentElement.closest('li'); p; p=p.parentElement.closest('li')) toggle(p,true);
+  select(li.querySelector(':scope>.row'));
+}
+function setView(v){ view=v; for (const [b,k] of [['#vTree','tree'],['#vFlow','flow'],['#vFiles','files']]) $(b).classList.toggle('on',v===k);
+  $('#diagram').style.display = v==='tree'?'':'none'; $('#tree').style.display = v==='tree'?'none':'';
+  if (v==='tree') drawTree(true); else render(); }
+function search(){
+  if (view==='tree'){ treeSearch(); return; }
+  const q = $('#q').value.trim().toLowerCase();
+  document.querySelectorAll('.row.hit').forEach(r=>r.classList.remove('hit'));
+  if (!q) return;
+  const match = id => { const n=N[id]||{}; return [id,n.name,n.file,n.purpose,n.belongsTo,n.details].join(' ').toLowerCase().includes(q); };
+  const hits = Object.keys(N).filter(match);
+  if (view==='files'){ document.querySelectorAll('#tree>ul>li').forEach(li=>{ if (li._group.some(match)){ toggle(li,true); li.querySelectorAll('li').forEach(c=>match(c.dataset.id)&&c.firstChild.classList.add('hit')); } }); return; }
+  hits.slice(0,30).forEach(id=>{ const before = firstRow[id]; if (!before) goTo(id); });
+  document.querySelectorAll('#tree li').forEach(li=>{ if (li.dataset.id && match(li.dataset.id)) li.firstChild.classList.add('hit'); });
+  const first = document.querySelector('.row.hit'); if (first) select(first);
+}
+$('#tree').addEventListener('click', e=>{
+  const j = e.target.closest('[data-jump]'); if (j){ e.stopPropagation(); goTo(j.dataset.jump); return; }
+  const row = e.target.closest('.row'); if (!row) return; const li = row.parentElement; if (!li._group && li.dataset.id===undefined) return;
+  if (e.target.closest('.chev') || li._group || !row.classList.contains('sel')) toggle(li, li._group||e.target.closest('.chev')? null : true);
+  if (li._group) { if (selRow) selRow.classList.remove('sel'); selRow=row; row.classList.add('sel'); showFile(li.dataset.file, li._group); return; }
+  select(row);
+});
+$('#side').addEventListener('click', e=>{ const g=e.target.closest('[data-go]'); if (g) goTo(g.dataset.go); });
+$('#vTree').onclick=()=>setView('tree'); $('#vFlow').onclick=()=>setView('flow'); $('#vFiles').onclick=()=>setView('files');
+let t; $('#q').addEventListener('input', ()=>{ clearTimeout(t); t=setTimeout(search,200); });
+$('#exp').onclick=()=>{ if (view==='tree'){ treeExpandAll(); return; } let budget=3000; const open=li=>{ if(budget--<0||li._leaf) return; toggle(li,true); li.querySelectorAll(':scope>ul>li').forEach(open); }; document.querySelectorAll('#tree>ul>li').forEach(open); };
+$('#col').onclick=()=>view==='tree'? treeCollapse() : document.querySelectorAll('#tree li.open').forEach(li=>toggle(li,false));
+document.addEventListener('keydown', e=>{
+  if (e.key==='/' && document.activeElement!==$('#q')){ e.preventDefault(); $('#q').focus(); return; }
+  if (document.activeElement===$('#q')) { if (e.key==='Escape') $('#q').blur(); return; }
+  if (view==='tree') return;
+  const rows = [...document.querySelectorAll('#tree .row')].filter(r=>r.offsetParent); const i = rows.indexOf(selRow);
+  if (e.key==='ArrowDown' && rows[i+1]){ e.preventDefault(); select(rows[i+1]); }
+  else if (e.key==='ArrowUp' && i>0){ e.preventDefault(); select(rows[i-1]); }
+  else if (e.key==='ArrowRight' && selRow){ toggle(selRow.parentElement,true); }
+  else if (e.key==='ArrowLeft' && selRow){ const li=selRow.parentElement; if (li.classList.contains('open')) toggle(li,false); else { const p=li.parentElement.closest('li'); if(p) select(p.firstChild); } }
+});
+
+// ---------- Tree diagram ----------
+const W = 264, COLW = 330, SEP = '\u0001';
+const ROOTS = DATA.roots && DATA.roots.length ? DATA.roots : Object.keys(N).filter(id=>!calledBy[id]);
+const rootKey = (i,id) => i+':'+id, childKey = (k,i,id) => k+SEP+i+':'+id;
+const idOfKey = k => { const seg = k.split(SEP).pop(); return seg.slice(seg.indexOf(':')+1); };
+const canon = {};  // id -> key of the first (canonical) place it appears
+(function(){ // breadth-first, so each item opens at its shallowest place
+  const q = ROOTS.map((r,i)=>[r, rootKey(i,r), []]);
+  while (q.length){ const [id,key,anc] = q.shift(); if (anc.includes(id) || canon[id]) continue; canon[id]=key; calls(id).forEach((c,i)=>q.push([c.to, childKey(key,i,c.to), anc.concat(id)])); }
+})();
+const expanded = new Set();
+ROOTS.forEach((r,i)=>{ const k=rootKey(i,r); expanded.add(k); if (ROOTS.length===1 && calls(r).length<=3) calls(r).forEach((c,j)=>expanded.add(childKey(k,j,c.to))); });
+let scale = 1, tx = 40, ty = 40, selKey = null, hitIds = new Set(), layout = [];
+const els = new Map();
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.appendChild(e); return e; };
+const clip = (s, n) => { s = String(s||''); return s.length > n ? s.slice(0, n-1) + '…' : s; };
+function ancestorsOf(key){ const parts = key.split(SEP), out = []; for (let i=1;i<parts.length;i++) out.push(parts.slice(0,i).join(SEP)); return out; }
+function buildLayout(){
+  const nodes = [], links = []; let y = 0;
+  const rec = (id, key, depth, ord, note, anc, parent) => {
+    const kids = calls(id), cyc = anc.includes(id), isCanon = !cyc && canon[id] === key;
+    const n = { id, key, depth, ord, note, cyc, ref: !cyc && !isCanon && kids.length > 0, hasKids: isCanon && kids.length > 0, count: kids.length, parent, anc };
+    n.h = note ? 70 : 54;
+    n.open = n.hasKids && expanded.has(key);
+    nodes.push(n);
+    if (n.open){
+      const ch = kids.map((c,i)=>rec(c.to, childKey(key,i,c.to), depth+1, i+1, c.note||c.when, anc.concat(id), n));
+      n.y = (ch[0].y + ch[0].h/2 + ch[ch.length-1].y + ch[ch.length-1].h/2)/2 - n.h/2;
+      ch.forEach(c=>links.push([n,c]));
+    } else { n.y = y; y += n.h + 16; }
+    n.x = depth * COLW;
+    return n;
+  };
+  ROOTS.forEach((r,i)=>{ rec(r, rootKey(i,r), 0, ROOTS.length>1?i+1:null, null, [], null); y += 24; });
+  return { nodes, links };
+}
+function applyView(){ $('#vp').setAttribute('transform', `translate(${tx},${ty}) scale(${scale})`); }
+function drawTree(fit){
+  const { nodes, links } = buildLayout(); layout = nodes;
+  const gN = $('#nodes'), gL = $('#links'); const seen = new Set();
+  gL.textContent = '';
+  for (const [a,b] of links){
+    const x1=a.x+W, y1=a.y+a.h/2, x2=b.x, y2=b.y+b.h/2, mx=(x1+x2)/2;
+    const p = mk('path', {class:'link'}, gL); p.style.d = `path("M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}")`;
+  }
+  for (const n of nodes){
+    seen.add(n.key);
+    let g = els.get(n.key);
+    const fresh = !g;
+    if (fresh){
+      g = mk('g', {class:'node'}); g.dataset.key = n.key; els.set(n.key, g);
+      const from = n.parent && els.get(n.parent.key);
+      g.style.transform = from ? from.style.transform : `translate(${n.x}px,${n.y}px)`;
+      gN.appendChild(g);
+    }
+    g.textContent = '';
+    const d = N[n.id] || { name: n.id, kind: 'external', purpose: '' };
+    mk('title', {}, g).textContent = (d.name||n.id) + ' — ' + (d.purpose||'');
+    mk('rect', {class:'card', width:W, height:n.h, rx:10}, g);
+    mk('rect', {width:5, height:n.h-12, x:0, y:6, rx:2, fill:color(d.kind)}, g);
+    let x = 14;
+    if (n.ord){ mk('circle', {cx:x+8, cy:17, r:8.5, fill:'#8b93a7'}, g); const t=mk('text',{x:x+8,y:20.5,'text-anchor':'middle',class:'ordT'},g); t.textContent=n.ord; x += 22; }
+    const kind = (d.kind||'function').toUpperCase(), kw = kind.length*6.2+8;
+    mk('rect', {x, y:9, width:kw, height:15, rx:3, fill:color(d.kind)}, g);
+    mk('text', {x:x+4, y:20, class:'kT'}, g).textContent = kind; x += kw + 6;
+    mk('text', {x, y:21, class:'nmT'}, g).textContent = clip(d.name||n.id, Math.floor((W-x-30)/7.9));
+    let ly = 40;
+    if (n.note){ mk('text', {x:14, y:ly, class:'ntT'}, g).textContent = '↳ ' + clip(n.note, 38); ly += 17; }
+    if (n.ref || n.cyc){ const t = mk('text', {x:14, y:ly, class:'refT'}, g); t.textContent = n.cyc ? '↺ loops back — click to jump' : '↪ opened above — click to jump'; }
+    else mk('text', {x:14, y:ly, class:'puT'}, g).textContent = clip(d.purpose, 40);
+    if (n.hasKids){
+      const tgl = mk('g', {class:'tg'}, g);
+      mk('circle', {cx:W, cy:n.h/2, r:10}, tgl);
+      mk('text', {x:W, y:n.h/2+4, 'text-anchor':'middle'}, tgl).textContent = n.open ? '−' : String(n.count);
+    }
+    g.classList.toggle('sel', n.key===selKey);
+    g.classList.toggle('hit', hitIds.has(n.id));
+    g._n = n;
+    if (fresh) g.getBoundingClientRect();
+    g.style.transform = `translate(${n.x}px,${n.y}px)`;
+  }
+  for (const [k,g] of els) if (!seen.has(k)){ g.remove(); els.delete(k); }
+  if (fit) fitTree(); else applyView();
+}
+function fitTree(){
+  const box = $('#diagram').getBoundingClientRect(); if (!layout.length || !box.width) return;
+  const maxX = Math.max(...layout.map(n=>n.x+W)) + 20, maxY = Math.max(...layout.map(n=>n.y+n.h)) + 20;
+  scale = Math.max(0.2, Math.min(1.15, (box.width-60)/maxX, (box.height-60)/maxY));
+  tx = Math.max(30, (box.width - maxX*scale)/2); ty = Math.max(20, (box.height - maxY*scale)/2); applyView();
+}
+function reveal(m){ // after opening a box, slide so its new branch is on screen
+  const box = $('#diagram').getBoundingClientRect(), kids = layout.filter(x=>x.parent===m); if (!kids.length) return;
+  const right = (m.x+COLW+W)*scale+tx, left = m.x*scale+tx;
+  if (right > box.width-24) tx -= Math.min(right-(box.width-24), left-24);
+  const top = Math.min(...kids.map(k=>k.y))*scale+ty, bot = Math.max(...kids.map(k=>k.y+k.h))*scale+ty;
+  if (bot-top < box.height-48){ if (top < 24) ty += 24-top; else if (bot > box.height-24) ty -= bot-(box.height-24); }
+}
+function centerOn(n){ const box = $('#diagram').getBoundingClientRect(); if (scale < 0.7) scale = 0.85; tx = box.width/2 - (n.x+W/2)*scale; ty = box.height/2 - (n.y+n.h/2)*scale; applyView(); }
+function selectNode(n){ selKey = n.key; document.querySelectorAll('.node.sel').forEach(e=>e.classList.remove('sel')); const g = els.get(n.key); if (g) g.classList.add('sel'); show(n.id, { _path: n.anc }); }
+function treeGoTo(id){
+  const key = canon[id]; if (!key){ show(id); return; }
+  ancestorsOf(key).forEach(k=>expanded.add(k)); drawTree(false);
+  const n = layout.find(x=>x.key===key); if (n){ selectNode(n); centerOn(n); }
+}
+function treeSearch(){
+  const q = $('#q').value.trim().toLowerCase(); hitIds = new Set();
+  if (q){
+    const match = id => { const n=N[id]||{}; return [id,n.name,n.file,n.purpose,n.belongsTo,n.details].join(' ').toLowerCase().includes(q); };
+    Object.keys(N).filter(match).forEach(id=>hitIds.add(id));
+    [...hitIds].slice(0,30).forEach(id=>{ if (canon[id]) ancestorsOf(canon[id]).forEach(k=>expanded.add(k)); });
+  }
+  drawTree(false);
+  const first = layout.find(n=>hitIds.has(n.id)); if (first){ selectNode(first); centerOn(first); }
+}
+function treeExpandAll(){ let budget = 600; for (const id in canon){ if (budget-- < 0) break; if (calls(id).length) expanded.add(canon[id]); } drawTree(true); }
+function treeCollapse(){ expanded.clear(); ROOTS.forEach((r,i)=>expanded.add(rootKey(i,r))); drawTree(true); }
+$('#nodes').addEventListener('click', e=>{
+  const g = e.target.closest('.node'); if (!g || moved) return; const n = g._n;
+  if (n.ref || n.cyc){ treeGoTo(n.id); return; }
+  selectNode(n);
+  if (n.hasKids){
+    const sx = n.x*scale+tx, sy = (n.y+n.h/2)*scale+ty;   // keep the clicked box still on screen
+    if (expanded.has(n.key)) expanded.delete(n.key); else expanded.add(n.key);
+    drawTree(false);
+    const m = layout.find(x=>x.key===n.key); if (m){ tx = sx - m.x*scale; ty = sy - (m.y+m.h/2)*scale; if (m.open) reveal(m); applyView(); }
+  }
+});
+let drag = null, moved = false;
+$('#diagram').addEventListener('pointerdown', e=>{ const h=$('.hint'); if (h) h.style.display='none'; if (e.target.closest('.zoom')) return; drag = { x:e.clientX, y:e.clientY, tx, ty }; moved = false; $('#diagram').classList.add('drag'); });
+window.addEventListener('pointermove', e=>{ if (!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if (Math.abs(dx)+Math.abs(dy)>4) moved = true; tx = drag.tx+dx; ty = drag.ty+dy; applyView(); });
+window.addEventListener('pointerup', ()=>{ drag = null; $('#diagram').classList.remove('drag'); setTimeout(()=>moved=false, 0); });
+function zoomAt(f, cx, cy){ const ns = Math.max(0.2, Math.min(2.5, scale*f)); tx = cx - (cx-tx)*ns/scale; ty = cy - (cy-ty)*ns/scale; scale = ns; applyView(); }
+$('#diagram').addEventListener('wheel', e=>{ e.preventDefault(); const r = $('#diagram').getBoundingClientRect(); zoomAt(e.deltaY<0?1.12:1/1.12, e.clientX-r.left, e.clientY-r.top); }, { passive:false });
+$('#zIn').onclick=()=>{ const r=$('#diagram').getBoundingClientRect(); zoomAt(1.2, r.width/2, r.height/2); };
+$('#zOut').onclick=()=>{ const r=$('#diagram').getBoundingClientRect(); zoomAt(1/1.2, r.width/2, r.height/2); };
+$('#zFit').onclick=()=>fitTree();
+drawTree(true);
+})();
+</script>
+</body>
+</html>
